@@ -1,0 +1,16 @@
+# OSSM 3.x: no ServiceMeshMemberRoll. Join the mesh with injection + discovery labels.
+# Default revision / IstioRevisionTag "default": istio-injection=enabled
+# Named revision: replace with istio.io/rev=<istiorevision_name> and remove istio-injection.
+#
+# istio-discovery=enabled must match Istio meshConfig.discoverySelectors (common OSSM 3
+# pattern). Without it, istiod does not create istio-ca-root-cert in this namespace and
+# sidecars fail mounting volume istiod-ca-cert.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: netobs-demo-mesh
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/path: servicemesh
+    istio-injection: enabled
+    istio-discovery: enabled

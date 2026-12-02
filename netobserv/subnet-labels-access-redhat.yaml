@@ -1,0 +1,36 @@
+# Reference fragment: FlowCollector.spec.processor.subnetLabels.customLabels
+# for naming access.redhat.com CDN edge addresses in NetObserv flows.
+#
+# DNS (snapshot — Akamai edge IPs rotate; refresh with: dig +short access.redhat.com A/AAAA):
+#   access.redhat.com
+#     → access.redhat.com2.edgekey.net
+#       → e259367.dsca.akamaiedge.net
+#         AAAA  2a02:26f0:e300::215:2168
+#         AAAA  2a02:26f0:e300::215:2148
+#         A     23.44.168.67
+#         A     23.44.168.32
+#         A     23.44.168.8
+#
+# Already merged into netobserv/10-flowcollector.yaml and
+# netobserv/slices/10-flowcollector-allowlist.yaml. EXT: prefix keeps
+# compatibility with NetObserv "external" quick filters / metrics.
+#
+# Apply by editing FlowCollector (not a standalone CR):
+#   oc apply -f netobserv/10-flowcollector.yaml
+apiVersion: flows.netobserv.io/v1beta2
+kind: FlowCollector
+metadata:
+  name: cluster
+spec:
+  processor:
+    subnetLabels:
+      openShiftAutoDetect: true
+      customLabels:
+        # Dots are not allowed in label names (use hyphens).
+        - name: EXT:access-redhat-com
+          cidrs:
+            - 23.44.168.67/32
+            - 23.44.168.32/32
+            - 23.44.168.8/32
+            - 2a02:26f0:e300::215:2168/128
+            - 2a02:26f0:e300::215:2148/128

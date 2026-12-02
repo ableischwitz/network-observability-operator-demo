@@ -1,0 +1,36 @@
+# Rate-limited Route for connection / HTTP-request demos (HAProxy stick-tables).
+# Bandwidth is enforced on the pods via kubernetes.io/*-bandwidth (see Deployment).
+#
+# Limits are intentionally low so siege -c 25 easily exceeds them:
+#   concurrent-tcp : max concurrent TCP conns per client source IP
+#   rate-tcp       : new TCP conns per source IP per 3s window
+#   rate-http      : HTTP requests per source IP per 10s window
+#   pod-concurrent-connections : maxconn from router to each backend pod
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: demo-app
+  namespace: netobs-demo
+  labels:
+    app: demo-app
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/path: route
+  annotations:
+    haproxy.router.openshift.io/balance: roundrobin
+    haproxy.router.openshift.io/rate-limit-connections: "true"
+    haproxy.router.openshift.io/rate-limit-connections.concurrent-tcp: "5"
+    haproxy.router.openshift.io/rate-limit-connections.rate-tcp: "10"
+    haproxy.router.openshift.io/rate-limit-connections.rate-http: "20"
+    haproxy.router.openshift.io/pod-concurrent-connections: "5"
+spec:
+  to:
+    kind: Service
+    name: demo-app
+    weight: 100
+  port:
+    targetPort: http
+  wildcardPolicy: None
+  tls:
+    termination: edge
+    # Allow plain HTTP so siege can hit the Route without trusting the router CA.
+    insecureEdgeTerminationPolicy: Allow

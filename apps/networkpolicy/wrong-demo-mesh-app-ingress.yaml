@@ -1,0 +1,29 @@
+# Intentionally WRONG optional mesh variant. Do not apply in production.
+# Policy enforcement occurs before Envoy can deliver traffic to the workload.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: demo-mesh-app-wrong-ingress
+  namespace: netobs-demo-mesh
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/scenario: wrong-network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app: demo-app
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8081
+        - protocol: TCP
+          port: 8082
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: netobs-demo-clients
+      ports:
+        - protocol: TCP
+          port: 8080

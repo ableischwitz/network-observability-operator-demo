@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-app
+  namespace: netobs-demo-mesh
+  labels:
+    app: demo-app
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/path: servicemesh
+spec:
+  type: ClusterIP
+  selector:
+    app: demo-app
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

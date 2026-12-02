@@ -1,0 +1,21 @@
+# Template: copy for a customer application namespace triage situation.
+#   cp customer-app.template.yaml my-app.yaml
+#   # edit metadata.namespace + metadata.name
+#   ./scripts/slice.sh enable my-app   # if you place the file as situations/my-app.yaml
+#
+# Or: oc apply -f my-app.yaml
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowCollectorSlice
+metadata:
+  name: situation-customer-app
+  namespace: REPLACE_WITH_APP_NAMESPACE
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/situation: customer-app
+spec:
+  sampling: 1
+  # Optional: label external peers of interest for this tenant (cluster-wide labeling).
+  # subnetLabels:
+  #   - name: EXT:PartnerAPI
+  #     cidrs:
+  #       - 203.0.113.0/24

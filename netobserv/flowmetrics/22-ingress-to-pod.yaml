@@ -1,0 +1,85 @@
+# Edge / peer → Pod traffic in the demo namespaces (application port 8080).
+# Pair with PacketTranslation (xlat columns) in the Traffic flows table for Service→Pod mapping.
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowMetric
+metadata:
+  name: demo-ingress-to-pod
+  namespace: netobserv
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/scenario: ingress-pod
+spec:
+  metricName: demo_ingress_to_pod_bytes_total
+  type: Counter
+  valueField: Bytes
+  direction: Ingress
+  labels:
+    - SrcK8S_Namespace
+    - SrcK8S_OwnerName
+    - DstK8S_Namespace
+    - DstK8S_OwnerName
+    - DstPort
+  filters:
+    - field: DstK8S_Type
+      matchType: Equal
+      value: Pod
+    - field: DstK8S_Namespace
+      matchType: MatchRegex
+      value: "^netobs-demo"
+    - field: DstPort
+      matchType: Equal
+      value: "8080"
+  charts:
+    - dashboardName: Demo
+      sectionName: Ingress to Pod
+      title: App-port ingress to demo Pods
+      unit: Bps
+      type: SingleStat
+      queries:
+        - promQL: sum(rate($METRIC[2m]))
+          legend: ""
+    - dashboardName: Demo
+      sectionName: Ingress to Pod
+      title: Top talkers to demo Pods (:8080)
+      unit: Bps
+      type: StackArea
+      queries:
+        - promQL: sum(rate($METRIC[2m])) by (SrcK8S_Namespace, SrcK8S_OwnerName, DstK8S_OwnerName)
+          legend: "{{SrcK8S_Namespace}}/{{SrcK8S_OwnerName}} → {{DstK8S_OwnerName}}"
+---
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowMetric
+metadata:
+  name: demo-ingress-to-pod-packets
+  namespace: netobserv
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/scenario: ingress-pod
+spec:
+  metricName: demo_ingress_to_pod_packets_total
+  type: Counter
+  valueField: Packets
+  direction: Ingress
+  labels:
+    - DstK8S_Namespace
+    - DstK8S_OwnerName
+    - DstPort
+  filters:
+    - field: DstK8S_Type
+      matchType: Equal
+      value: Pod
+    - field: DstK8S_Namespace
+      matchType: MatchRegex
+      value: "^netobs-demo"
+    - field: DstPort
+      matchType: Equal
+      value: "8080"
+  charts:
+    - dashboardName: Demo
+      sectionName: Ingress to Pod
+      title: Packet rate to demo Pods (:8080)
+      unit: pps
+      type: Line
+      queries:
+        - promQL: sum(rate($METRIC[2m])) by (DstK8S_Namespace, DstK8S_OwnerName)
+          legend: "{{DstK8S_Namespace}}/{{DstK8S_OwnerName}}"

@@ -1,0 +1,75 @@
+# Tracks kubelet HTTP probe traffic to the demo apps (liveness :8081, readiness :8082).
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowMetric
+metadata:
+  name: demo-probe-traffic
+  namespace: netobserv
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/scenario: probes
+spec:
+  metricName: demo_probe_bytes_total
+  type: Counter
+  valueField: Bytes
+  labels:
+    - DstK8S_Namespace
+    - DstK8S_OwnerName
+    - DstPort
+    - SrcK8S_HostName
+  filters:
+    - field: DstPort
+      matchType: MatchRegex
+      value: "^(8081|8082)$"
+    - field: DstK8S_Namespace
+      matchType: MatchRegex
+      value: "^netobs-demo"
+  charts:
+    - dashboardName: Demo
+      sectionName: Probes
+      title: Probe traffic rate
+      unit: Bps
+      type: SingleStat
+      queries:
+        - promQL: sum(rate($METRIC[2m]))
+          legend: ""
+    - dashboardName: Demo
+      sectionName: Probes
+      title: Probe traffic by port and workload
+      unit: Bps
+      type: StackArea
+      queries:
+        - promQL: sum(rate($METRIC[2m])) by (DstPort, DstK8S_OwnerName, DstK8S_Namespace)
+          legend: "{{DstK8S_Namespace}}/{{DstK8S_OwnerName}} :{{DstPort}}"
+---
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowMetric
+metadata:
+  name: demo-probe-flows
+  namespace: netobserv
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/scenario: probes
+spec:
+  metricName: demo_probe_flows_total
+  type: Counter
+  labels:
+    - DstK8S_Namespace
+    - DstK8S_OwnerName
+    - DstPort
+    - SrcK8S_HostName
+  filters:
+    - field: DstPort
+      matchType: MatchRegex
+      value: "^(8081|8082)$"
+    - field: DstK8S_Namespace
+      matchType: MatchRegex
+      value: "^netobs-demo"
+  charts:
+    - dashboardName: Demo
+      sectionName: Probes
+      title: Probe flow rate by node
+      unit: pps
+      type: StackArea
+      queries:
+        - promQL: sum(rate($METRIC[2m])) by (SrcK8S_HostName, DstPort)
+          legend: "{{SrcK8S_HostName}} :{{DstPort}}"

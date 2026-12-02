@@ -1,0 +1,58 @@
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: demo-gateway
+  namespace: netobs-demo-mesh
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+spec:
+  selector:
+    istio: demo-ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: demo-app
+  namespace: netobs-demo-mesh
+  labels:
+    app: demo-app
+    app.kubernetes.io/part-of: netobs-demo
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - demo-gateway
+  http:
+    - match:
+        - uri:
+            prefix: /
+      route:
+        - destination:
+            host: demo-app.netobs-demo-mesh.svc.cluster.local
+            port:
+              number: 8080
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: demo-app
+  namespace: netobs-demo-mesh
+  labels:
+    app: demo-app
+    app.kubernetes.io/part-of: netobs-demo
+spec:
+  host: demo-app.netobs-demo-mesh.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnections: 100
+      http:
+        http1MaxPendingRequests: 50
+        http2MaxRequests: 100

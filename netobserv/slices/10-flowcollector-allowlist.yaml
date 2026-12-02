@@ -1,0 +1,123 @@
+# Slice / AllowList FlowCollector variant.
+# Apply via: ./scripts/flowcollector-mode.sh slices
+# (or oc apply -f this file — it replaces FlowCollector/cluster).
+#
+# With collectionMode=AllowList and an empty namespacesAllowList, NO application
+# flows are stored until you enable a situation slice under situations/.
+# Pre-define slices for known triage cases; oc apply / oc delete to toggle them.
+apiVersion: flows.netobserv.io/v1beta2
+kind: FlowCollector
+metadata:
+  name: cluster
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/mode: slices-allowlist
+spec:
+  namespace: netobserv
+  deploymentModel: Direct
+  networkPolicy:
+    enable: true
+    additionalNamespaces:
+      - netobs-demo
+      - netobs-demo-mesh
+  agent:
+    type: eBPF
+    ebpf:
+      # Baseline sampling; situation slices typically set sampling: 1 for full fidelity.
+      sampling: 50
+      privileged: true
+      features:
+        - PacketTranslation
+        - FlowRTT
+        - PacketDrop
+        - DNSTracking
+      excludeInterfaces:
+        - lo
+  processor:
+    logTypes: Flows
+    slicesConfig:
+      enable: true
+      collectionMode: AllowList
+      # Leave empty so ONLY namespaces that have an active FlowCollectorSlice are collected.
+      # Optionally always keep operator / infra, e.g.:
+      # namespacesAllowList:
+      #   - /netobserv.*/
+      #   - /openshift-ingress.*/
+      namespacesAllowList: []
+    metrics:
+      includeList:
+        - namespace_flows_total
+        - namespace_ingress_packets_total
+        - namespace_drop_packets_total
+        - namespace_rtt_seconds
+        - namespace_dns_latency_seconds
+        - namespace_dns_flows_total
+        - workload_ingress_bytes_total
+        - workload_egress_bytes_total
+        - workload_drop_packets_total
+        - node_ingress_bytes_total
+        - node_egress_bytes_total
+        - node_ingress_packets_total
+        - node_egress_packets_total
+        - node_drop_packets_total
+    subnetLabels:
+      openShiftAutoDetect: true
+      customLabels:
+        - name: EXT:access-redhat-com
+          cidrs:
+            - 23.44.168.67/32
+            - 23.44.168.32/32
+            - 23.44.168.8/32
+            - 2a02:26f0:e300::215:2168/128
+            - 2a02:26f0:e300::215:2148/128
+  loki:
+    enable: true
+    mode: Monolithic
+    monolithic:
+      installDemoLoki: true
+      url: http://loki.netobserv.svc.cluster.local.:3100/
+  consolePlugin:
+    enable: true
+    quickFilters:
+      - name: Demo apps
+        filter:
+          namespace: '"netobs-demo","netobs-demo-mesh"'
+        default: true
+      - name: Probe ports
+        filter:
+          dst_port: '"8081","8082"'
+      - name: Demo app port
+        filter:
+          dst_namespace: '"netobs-demo"'
+          dst_owner_name: '"demo-app"'
+          dst_port: '"8080"'
+      - name: Node to demo app
+        filter:
+          src_kind: '"Node"'
+          dst_namespace: '"netobs-demo"'
+          dst_port: '"8080"'
+      - name: Services network
+        filter:
+          dst_kind: '"Service"'
+      - name: Pods network
+        filter:
+          dst_kind: '"Pod"'
+      - name: External ingress
+        filter:
+          src_subnet_label: '"",EXT:'
+      - name: Demo external egress
+        filter:
+          src_namespace: '"netobs-demo","netobs-demo-mesh"'
+          dst_subnet_label: '"",EXT:'
+      - name: access-redhat-com
+        filter:
+          dst_subnet_label: '"EXT:access-redhat-com"'
+      - name: Ingress namespace
+        filter:
+          src_namespace: '"openshift-ingress"'
+      - name: Mesh workloads
+        filter:
+          namespace: '"netobs-demo-mesh"'
+  prometheus:
+    querier:
+      enable: true

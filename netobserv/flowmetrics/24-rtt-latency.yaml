@@ -1,0 +1,89 @@
+# TCP RTT histogram for demo namespaces (requires FlowRTT on the FlowCollector).
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowMetric
+metadata:
+  name: demo-rtt-latency
+  namespace: netobserv
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/scenario: rtt
+spec:
+  metricName: demo_rtt_seconds
+  type: Histogram
+  valueField: TimeFlowRttNs
+  divider: "1000000000"
+  buckets: [".001", ".005", ".01", ".02", ".03", ".05", ".075", ".1", ".25", "1"]
+  labels:
+    - DstK8S_Namespace
+    - DstK8S_OwnerName
+    - DstPort
+  filters:
+    - field: TimeFlowRttNs
+      matchType: Presence
+    - field: DstK8S_Namespace
+      matchType: MatchRegex
+      value: "^netobs-demo"
+  charts:
+    - dashboardName: Demo
+      sectionName: Latency
+      title: Demo RTT p99
+      unit: seconds
+      type: SingleStat
+      queries:
+        - promQL: histogram_quantile(0.99, sum(rate($METRIC_bucket[2m])) by (le)) > 0
+          legend: p99
+    - dashboardName: Demo
+      sectionName: Latency
+      title: Demo RTT p50 by workload (ms)
+      unit: seconds
+      type: Line
+      queries:
+        - promQL: histogram_quantile(0.5, sum(rate($METRIC_bucket[2m])) by (le, DstK8S_Namespace, DstK8S_OwnerName)) * 1000 > 0
+          legend: "{{DstK8S_Namespace}}/{{DstK8S_OwnerName}} p50"
+    - dashboardName: Demo
+      sectionName: Latency
+      title: Demo RTT p99 by workload (ms)
+      unit: seconds
+      type: Line
+      queries:
+        - promQL: histogram_quantile(0.99, sum(rate($METRIC_bucket[2m])) by (le, DstK8S_Namespace, DstK8S_OwnerName)) * 1000 > 0
+          legend: "{{DstK8S_Namespace}}/{{DstK8S_OwnerName}} p99"
+---
+# RTT specifically on probe ports — latency spikes here often correlate with probe failures.
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowMetric
+metadata:
+  name: demo-probe-rtt
+  namespace: netobserv
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/scenario: probes
+spec:
+  metricName: demo_probe_rtt_seconds
+  type: Histogram
+  valueField: TimeFlowRttNs
+  divider: "1000000000"
+  buckets: [".001", ".005", ".01", ".02", ".05", ".1", ".25", "1"]
+  labels:
+    - DstK8S_Namespace
+    - DstK8S_OwnerName
+    - DstPort
+    - SrcK8S_HostName
+  filters:
+    - field: TimeFlowRttNs
+      matchType: Presence
+    - field: DstPort
+      matchType: MatchRegex
+      value: "^(8081|8082)$"
+    - field: DstK8S_Namespace
+      matchType: MatchRegex
+      value: "^netobs-demo"
+  charts:
+    - dashboardName: Demo
+      sectionName: Probes
+      title: Probe RTT p99 by port (ms)
+      unit: seconds
+      type: Line
+      queries:
+        - promQL: histogram_quantile(0.99, sum(rate($METRIC_bucket[2m])) by (le, DstPort, DstK8S_OwnerName)) * 1000 > 0
+          legend: "{{DstK8S_OwnerName}} :{{DstPort}} p99"

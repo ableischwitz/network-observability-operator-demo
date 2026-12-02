@@ -1,0 +1,22 @@
+# Expose the mesh ingress gateway via OpenShift Route (edge TLS).
+# Path: External → openshift-ingress → demo-ingressgateway → VirtualService → demo-app Pod (+ sidecar)
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: demo-app-mesh
+  namespace: netobs-demo-mesh
+  labels:
+    app: demo-app
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/path: servicemesh
+spec:
+  to:
+    kind: Service
+    name: demo-ingressgateway
+    weight: 100
+  port:
+    targetPort: http2
+  wildcardPolicy: None
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

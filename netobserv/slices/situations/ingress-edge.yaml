@@ -1,0 +1,19 @@
+# Situation: collect flows related to the openshift-ingress namespace.
+# Useful when correlating router↔external peers; Route backends to apps still need
+# a slice on the *app* namespace (e.g. demo-app) because hostNetwork backends
+# enrich as Node→Pod with dst in the app namespace.
+#
+# Enable:  ./scripts/slice.sh enable ingress-edge
+# Disable: ./scripts/slice.sh disable ingress-edge
+#
+# Creating resources in openshift-ingress typically requires cluster-admin.
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowCollectorSlice
+metadata:
+  name: situation-ingress-edge
+  namespace: openshift-ingress
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/situation: ingress-edge
+spec:
+  sampling: 1

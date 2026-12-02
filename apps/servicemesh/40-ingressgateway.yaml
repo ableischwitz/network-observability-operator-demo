@@ -1,0 +1,74 @@
+# Minimal Istio ingress gateway in the demo mesh namespace (OSSM 3 / Sail injection template).
+# External access is via the OpenShift Route in 60-route.yaml.
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-ingressgateway
+  namespace: netobs-demo-mesh
+  labels:
+    app: demo-ingressgateway
+    istio: demo-ingressgateway
+    app.kubernetes.io/part-of: netobs-demo
+spec:
+  type: ClusterIP
+  selector:
+    istio: demo-ingressgateway
+  ports:
+    - name: http2
+      port: 80
+      targetPort: 8080
+      protocol: TCP
+    - name: https
+      port: 443
+      targetPort: 8443
+      protocol: TCP
+    - name: status-port
+      port: 15021
+      targetPort: 15021
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-ingressgateway
+  namespace: netobs-demo-mesh
+  labels:
+    app: demo-ingressgateway
+    istio: demo-ingressgateway
+    app.kubernetes.io/part-of: netobs-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      istio: demo-ingressgateway
+  template:
+    metadata:
+      annotations:
+        inject.istio.io/templates: gateway
+        sidecar.istio.io/inject: "true"
+      labels:
+        app: demo-ingressgateway
+        istio: demo-ingressgateway
+        sidecar.istio.io/inject: "true"
+        app.kubernetes.io/part-of: netobs-demo
+    spec:
+      containers:
+        - name: istio-proxy
+          image: auto
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault

@@ -1,0 +1,102 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: demo-app-nginx
+  namespace: netobs-demo
+  labels:
+    app: demo-app
+    app.kubernetes.io/part-of: netobs-demo
+data:
+  nginx.conf: |
+    worker_processes 1;
+    error_log /tmp/error.log warn;
+    pid /tmp/nginx.pid;
+
+    events {
+      worker_connections 128;
+    }
+
+    http {
+      access_log /tmp/access.log;
+      client_body_temp_path /tmp/client_temp;
+      proxy_temp_path       /tmp/proxy_temp;
+      fastcgi_temp_path     /tmp/fastcgi_temp;
+      uwsgi_temp_path       /tmp/uwsgi_temp;
+      scgi_temp_path        /tmp/scgi_temp;
+
+      # OpenShift cluster DNS — required for variable-based proxy_pass (runtime resolve).
+      resolver dns-default.openshift-dns.svc.cluster.local valid=30s ipv6=off;
+
+      # Application traffic
+      server {
+        listen 8080;
+        server_name _;
+
+        location / {
+          default_type text/plain;
+          return 200 "netobs-demo app OK\npath=route\nport=8080\nendpoints=/ /healthz /bulk /external\n";
+        }
+
+        location /healthz {
+          default_type text/plain;
+          return 200 "ok\n";
+        }
+
+        # 2 MiB payload for bandwidth / throughput demos (siege /bulk).
+        # Pod egress is capped via kubernetes.io/egress-bandwidth on the Deployment.
+        location = /bulk {
+          default_type application/octet-stream;
+          alias /bulk/bulk.bin;
+          add_header X-Demo-Endpoint bulk always;
+          add_header Cache-Control "no-store" always;
+        }
+
+        # Proxy to an external HTTPS API — Pod → Internet egress for NetObserv demos.
+        # GET /external → https://access.redhat.com/hydra/rest/securitydata/csaf.json?created_days_ago=10
+        location = /external {
+          set $rh_upstream "https://access.redhat.com";
+          proxy_http_version 1.1;
+          proxy_ssl_server_name on;
+          proxy_ssl_protocols TLSv1.2 TLSv1.3;
+          proxy_set_header Host access.redhat.com;
+          proxy_set_header Connection "";
+          proxy_connect_timeout 10s;
+          proxy_read_timeout 60s;
+          proxy_pass $rh_upstream/hydra/rest/securitydata/csaf.json?created_days_ago=10;
+          add_header X-Demo-Endpoint external-csaf always;
+          add_header Cache-Control "no-store" always;
+        }
+      }
+
+      # Liveness probe only — distinct port for NetObserv filtering
+      server {
+        listen 8081;
+        server_name _;
+
+        location /livez {
+          default_type text/plain;
+          return 200 "alive\n";
+        }
+
+        location / {
+          default_type text/plain;
+          return 200 "liveness-port\n";
+        }
+      }
+
+      # Readiness probe only — distinct port for NetObserv filtering
+      server {
+        listen 8082;
+        server_name _;
+
+        location /readyz {
+          default_type text/plain;
+          return 200 "ready\n";
+        }
+
+        location / {
+          default_type text/plain;
+          return 200 "readiness-port\n";
+        }
+      }
+    }

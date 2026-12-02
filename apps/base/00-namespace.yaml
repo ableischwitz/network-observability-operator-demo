@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: netobs-demo
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/path: route

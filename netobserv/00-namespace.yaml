@@ -1,0 +1,9 @@
+# FlowCollector and FlowMetric resources must live in / target this namespace.
+# Must match FlowCollector.spec.namespace (default: netobserv).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: netobserv
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    openshift.io/cluster-monitoring: "true"

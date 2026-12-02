@@ -1,0 +1,34 @@
+# Intentionally WRONG policy for the NetObserv demo. Do not apply in production.
+# It permits probe ports from any source but allows app port 8080 only from a
+# namespace that does not exist. Route and ClusterIP requests therefore fail
+# while kubelet liveness/readiness probes continue to succeed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: demo-app-wrong-ingress
+  namespace: netobs-demo
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/scenario: wrong-network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app: demo-app
+  policyTypes:
+    - Ingress
+  ingress:
+    # No "from" means these probe ports are allowed from every source.
+    - ports:
+        - protocol: TCP
+          port: 8081
+        - protocol: TCP
+          port: 8082
+    # BUG: netobs-demo-clients is not deployed. This common selector mistake
+    # denies every normal client of the Service on the application port.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: netobs-demo-clients
+      ports:
+        - protocol: TCP
+          port: 8080

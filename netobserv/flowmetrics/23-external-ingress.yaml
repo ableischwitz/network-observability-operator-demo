@@ -1,0 +1,41 @@
+# Cluster-external ingress (no SrcSubnetLabel) — useful to show traffic that entered from outside.
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowMetric
+metadata:
+  name: demo-external-ingress
+  namespace: netobserv
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/scenario: external
+spec:
+  metricName: demo_external_ingress_bytes_total
+  type: Counter
+  valueField: Bytes
+  direction: Ingress
+  labels:
+    - DstK8S_Namespace
+    - DstK8S_OwnerName
+    - DstK8S_OwnerType
+  filters:
+    - field: SrcSubnetLabel
+      matchType: Absence
+    - field: DstK8S_Namespace
+      matchType: MatchRegex
+      value: "^netobs-demo|^openshift-ingress"
+  charts:
+    - dashboardName: Demo
+      sectionName: External
+      title: External ingress rate (demo-related)
+      unit: Bps
+      type: SingleStat
+      queries:
+        - promQL: sum(rate($METRIC[2m]))
+          legend: ""
+    - dashboardName: Demo
+      sectionName: External
+      title: Top external ingress per workload
+      unit: Bps
+      type: StackArea
+      queries:
+        - promQL: sum(rate($METRIC{DstK8S_Namespace!=""}[2m])) by (DstK8S_Namespace, DstK8S_OwnerName)
+          legend: "{{DstK8S_Namespace}} / {{DstK8S_OwnerName}}"

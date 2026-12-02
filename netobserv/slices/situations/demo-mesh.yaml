@@ -1,0 +1,13 @@
+# Situation: investigate OSSM 3 mesh demo path (netobs-demo-mesh).
+# Enable:  ./scripts/slice.sh enable demo-mesh
+# Disable: ./scripts/slice.sh disable demo-mesh
+apiVersion: flows.netobserv.io/v1alpha1
+kind: FlowCollectorSlice
+metadata:
+  name: situation-demo-mesh
+  namespace: netobs-demo-mesh
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+    netobs-demo/situation: demo-mesh
+spec:
+  sampling: 1

@@ -1,0 +1,122 @@
+# Demo-oriented FlowCollector. Assumes the Network Observability Operator is already installed.
+# sampling:1 + privileged + PacketDrop are intentional for demo fidelity — raise sampling in production.
+apiVersion: flows.netobserv.io/v1beta2
+kind: FlowCollector
+metadata:
+  name: cluster
+  labels:
+    app.kubernetes.io/part-of: netobs-demo
+spec:
+  namespace: netobserv
+  deploymentModel: Direct
+  networkPolicy:
+    enable: true
+    additionalNamespaces:
+      - netobs-demo
+      - netobs-demo-mesh
+  agent:
+    type: eBPF
+    ebpf:
+      sampling: 1
+      privileged: true
+      features:
+        - PacketTranslation
+        - FlowRTT
+        - PacketDrop
+        - DNSTracking
+      excludeInterfaces:
+        - lo
+  processor:
+    logTypes: Flows
+    # Global mode: collect everything. For selective / situation-based collection see
+    # netobserv/slices/ (AllowList + FlowCollectorSlice CRs) and scripts/flowcollector-mode.sh.
+    slicesConfig:
+      enable: false
+    metrics:
+      # includeList must cover metrics required by default HealthRules when related
+      # eBPF features (PacketDrop, DNSTracking, …) are enabled — otherwise the
+      # FlowCollector status surfaces configuration warnings.
+      includeList:
+        - namespace_flows_total
+        - namespace_ingress_packets_total
+        - namespace_drop_packets_total
+        - namespace_rtt_seconds
+        - namespace_dns_latency_seconds
+        - namespace_dns_flows_total
+        - workload_ingress_bytes_total
+        - workload_egress_bytes_total
+        - workload_drop_packets_total
+        - node_ingress_bytes_total
+        - node_egress_bytes_total
+        - node_ingress_packets_total
+        - node_egress_packets_total
+        - node_drop_packets_total
+    subnetLabels:
+      openShiftAutoDetect: true
+      # Name CDN edge IPs used by access.redhat.com (see subnet-labels-access-redhat.yaml).
+      # Label names cannot contain '.' (CRD: ^[a-zA-Z_:-][a-zA-Z0-9_:-]*$).
+      # Akamai addresses change; refresh via dig when /external flows stop matching.
+      customLabels:
+        - name: EXT:access-redhat-com
+          cidrs:
+            - 23.44.168.67/32
+            - 23.44.168.32/32
+            - 23.44.168.8/32
+            - 2a02:26f0:e300::215:2168/128
+            - 2a02:26f0:e300::215:2148/128
+  loki:
+    enable: true
+    mode: Monolithic
+    monolithic:
+      installDemoLoki: true
+      url: http://loki.netobserv.svc.cluster.local.:3100/
+  consolePlugin:
+    enable: true
+    quickFilters:
+      - name: Demo apps
+        filter:
+          namespace: '"netobs-demo","netobs-demo-mesh"'
+        default: true
+      - name: Probe ports
+        filter:
+          dst_port: '"8081","8082"'
+      # Route backends: ingresscontroller pods are usually hostNetwork, so eBPF
+      # enriches the client side as kind Node (empty namespace), not openshift-ingress.
+      # Filter on the demo destination instead of src_namespace=openshift-ingress.
+      - name: Demo app port
+        filter:
+          dst_namespace: '"netobs-demo"'
+          dst_owner_name: '"demo-app"'
+          dst_port: '"8080"'
+      - name: Node to demo app
+        filter:
+          src_kind: '"Node"'
+          dst_namespace: '"netobs-demo"'
+          dst_port: '"8080"'
+      - name: Services network
+        filter:
+          dst_kind: '"Service"'
+      - name: Pods network
+        filter:
+          dst_kind: '"Pod"'
+      - name: External ingress
+        filter:
+          src_subnet_label: '"",EXT:'
+      # Pod → Internet (e.g. GET /external → access.redhat.com).
+      - name: Demo external egress
+        filter:
+          src_namespace: '"netobs-demo","netobs-demo-mesh"'
+          dst_subnet_label: '"",EXT:'
+      - name: access-redhat-com
+        filter:
+          dst_subnet_label: '"EXT:access-redhat-com"'
+      # Often shows router ↔ external (dst_namespace N/A) — not Route backends.
+      - name: Ingress namespace
+        filter:
+          src_namespace: '"openshift-ingress"'
+      - name: Mesh workloads
+        filter:
+          namespace: '"netobs-demo-mesh"'
+  prometheus:
+    querier:
+      enable: true
